@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MatruCare Maternal Healthcare (SDG 3) - Authentication & Tracking</title>
+    <!-- CSS stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- QRCode.js CDN for Health Cards -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0d9488">
+</head>
+<body>
+
+    <!-- Mock SMS Notification Toast (for OTP simulation) -->
+    <div id="mock-sms-toast" class="sms-toast" style="display: none;">
+        <div class="sms-toast-header">
+            <i class="fa-solid fa-message"></i>
+            <strong>MCH-Alert (SMS Gateway)</strong>
+            <span class="sms-time">Now</span>
+        </div>
+        <div class="sms-toast-body" id="sms-toast-content">
+            Your MatruCare OTP is <strong>5824</strong>. Valid for 5 minutes.
+        </div>
+    </div>
+
+    <!-- OTP Input Modal Popup -->
+    <div class="modal-overlay" id="otp-modal" style="display: none;">
+        <div class="glass-panel modal-card">
+            <div class="modal-header">
+                <h3>OTP Verification / ಪರಿಶೀಲನೆ</h3>
+                <button class="modal-close-btn" id="btn-close-otp-modal">&times;</button>
+            </div>
+            <div class="modal-body" style="text-align: center; padding: 20px 0;">
+                <p class="text-muted" style="font-size: 13px; margin-bottom: 15px;">
+                    Enter the 4-digit code sent to your registered mobile number
+                </p>
+                <div class="otp-inputs-row">
+                    <input type="text" maxlength="1" class="otp-input-box" id="otp-1">
+                    <input type="text" maxlength="1" class="otp-input-box" id="otp-2">
+                    <input type="text" maxlength="1" class="otp-input-box" id="otp-3">
+                    <input type="text" maxlength="1" class="otp-input-box" id="otp-4">
+                </div>
+                <button class="btn btn-primary btn-full" id="btn-verify-otp" style="margin-top: 20px;">
+                    Verify & Login / ಪರಿಶೀಲಿಸಿ
+                </button>
+                <p style="font-size: 11px; color: var(--text-muted); margin-top: 15px;">
+                    Didn't receive code? <a href="#" id="link-resend-otp" style="color:var(--primary); font-weight:600;">Resend OTP</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= AUTHENTICATION LANDING SCREEN ================= -->
+    <div class="auth-wrapper" id="auth-screen">
+        <div class="auth-card glass-panel">
+            <div class="auth-header">
+                <div class="auth-logo">
+                    <i class="fa-solid fa-baby-carriage"></i>
+                </div>
+                <h2>ಮಾತೃCare</h2>
+                <p>SDG 3 Maternal Healthcare Portal (Bangalore Rural)</p>
+            </div>
+
+            <!-- Login View -->
+            <div id="login-view">
+                <div class="role-selector-grid">
+                    <button class="role-select-btn active" data-role="asha">
+                        <i class="fa-solid fa-hospital-user"></i>
+                        <span>ASHA Worker</span>
+                    </button>
+                    <button class="role-select-btn" data-role="mother">
+                        <i class="fa-solid fa-person-breastfeeding"></i>
+                        <span>Mother</span>
+                    </button>
+                    <button class="role-select-btn" data-role="doctor">
+                        <i class="fa-solid fa-user-doctor"></i>
+                        <span>Doctor</span>
+                    </button>
+                    <button class="role-select-btn" data-role="admin">
+                        <i class="fa-solid fa-user-gear"></i>
+                        <span>Admin</span>
+                    </button>
+                </div>
+
+                <form id="login-form" onsubmit="event.preventDefault();">
+                    <div class="form-group" style="margin-bottom: 16px;" id="login-input-group">
+                        <label for="login-mobile" id="login-label">Registered Mobile Number / ಮೊಬೈಲ್ ಸಂಖ್ಯೆ</label>
+                        <input type="tel" id="login-mobile" class="form-input" placeholder="Enter 10-digit number" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-full" id="btn-send-otp">
+                        <i class="fa-solid fa-paper-plane"></i> Get Secure OTP / ಒಟಿಪಿ ಪಡೆಯಿರಿ
+                    </button>
+                </form>
+
+                <div class="auth-footer-links">
+                    Don't have an account? <a href="#" id="link-goto-signup">Sign Up / ನೋಂದಣಿ ಮಾಡಿ</a>
+                </div>
+            </div>
+
+            <!-- Signup/Registration View -->
+            <div id="signup-view" style="display: none;">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label for="signup-role">Select Role / ಪಾತ್ರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ</label>
+                    <select id="signup-role" class="form-input">
+                        <option value="asha">ASHA Worker / ಆಶಾ ಕಾರ್ಯಕರ್ತೆ</option>
+                        <option value="mother">Mother / ಗರ್ಭಿಣಿ ತಾಯಿ</option>
+                        <option value="doctor">PHC Doctor / ವೈದ್ಯರು</option>
+                    </select>
+                </div>
+
+                <!-- Fields for ASHA worker registration -->
+                <div id="signup-fields-asha" class="signup-fields-group">
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Full Name / ಹೆಸರು</label>
+                        <input type="text" id="signup-asha-name" class="form-input" placeholder="e.g. Radhamani Gowda">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>ASHA ID Number</label>
+                        <input type="text" id="signup-asha-id" class="form-input" placeholder="e.g. ASHA-5621">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Village Jurisdiction</label>
+                        <select id="signup-asha-village" class="form-input">
+                            <option value="Kengeri">Kengeri</option>
+                            <option value="Yelahanka">Yelahanka</option>
+                            <option value="Devanahalli">Devanahalli</option>
+                            <option value="Hoskote">Hoskote</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Fields for Mother registration -->
+                <div id="signup-fields-mother" class="signup-fields-group" style="display: none;">
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Full Name / ಹೆಸರು</label>
+                        <input type="text" id="signup-mother-name" class="form-input" placeholder="e.g. Roopa Murthy">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Age / ವಯಸ್ಸು</label>
+                        <input type="number" id="signup-mother-age" class="form-input" min="15" max="50">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Last Menstrual Period (LMP) Date</label>
+                        <input type="date" id="signup-mother-lmp" class="form-input">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Village / ಹಳ್ಳಿ</label>
+                        <select id="signup-mother-village" class="form-input">
+                            <option value="Kengeri">Kengeri</option>
+                            <option value="Yelahanka">Yelahanka</option>
+                            <option value="Devanahalli">Devanahalli</option>
+                            <option value="Hoskote">Hoskote</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Fields for Doctor registration -->
+                <div id="signup-fields-doctor" class="signup-fields-group" style="display: none;">
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Doctor Full Name / ಹೆಸರು</label>
+                        <input type="text" id="signup-doctor-name" class="form-input" placeholder="e.g. Dr. Hariprasad">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 10px;">
+                        <label>Hospital/PHC Name</label>
+                        <input type="text" id="signup-doctor-hospital" class="form-input" placeholder="e.g. Hoskote PHC Center">
+                    </div>
+                </div>
+
+                <!-- Shared registration fields -->
+                <div class="form-group" style="margin-bottom: 16px;">
+                    <label for="signup-mobile">Mobile Number / ಮೊಬೈಲ್ ಸಂಖ್ಯೆ</label>
+                    <input type="tel" id="signup-mobile" class="form-input" placeholder="10-digit phone number" required>
+                </div>
+
+                <button class="btn btn-primary btn-full" id="btn-submit-signup">
+                    <i class="fa-solid fa-user-check"></i> Register Account / ನೋಂದಾಯಿಸಿ
+                </button>
+
+                <div class="auth-footer-links">
+                    Already have an account? <a href="#" id="link-goto-login">Back to Login / ಲಾಗಿನ್ ಮಾಡಿ</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ================= MAIN WORKSPACE CONTAINER ================= -->
+    <div class="app-container" id="app-workspace" style="display: none;">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <i class="fa-solid fa-baby-carriage"></i>
+                </div>
+                <div>
+                    <h2 class="sidebar-title">ಮಾತೃCare</h2>
+                    <div class="sidebar-subtitle">SDG 3 Bangalore Rural</div>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <!-- ASHA and Admin Only -->
+                <div class="nav-item active role-visible-asha role-visible-admin role-visible-doctor" data-screen="dashboard">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Dashboard / ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</span>
+                </div>
+                <!-- ASHA Only -->
+                <div class="nav-item role-visible-asha" data-screen="register">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span>Register Mother / ನೋಂದಣಿ</span>
+                </div>
+                <!-- ASHA and Doctor Only -->
+                <div class="nav-item role-visible-asha role-visible-doctor" data-screen="records">
+                    <i class="fa-solid fa-address-book"></i>
+                    <span>Mother Records / ದಾಖಲೆಗಳು</span>
+                    <span class="sync-queue-badge" id="offline-badge" style="display:none;">0</span>
+                </div>
+                <!-- All Roles (Mothers view only theirs, others view selected) -->
+                <div class="nav-item" data-screen="health-card">
+                    <i class="fa-solid fa-id-card"></i>
+                    <span>Health Card / ಆರೋಗ್ಯ ಕಾರ್ಡ್</span>
+                </div>
+                <!-- All Roles -->
+                <div class="nav-item" data-screen="nutrition">
+                    <i class="fa-solid fa-apple-whole"></i>
+                    <span>Nutrition & Reminders</span>
+                </div>
+                <!-- All Roles -->
+                <div class="nav-item" data-screen="emergency">
+                    <i class="fa-solid fa-kit-medical"></i>
+                    <span>Emergency SOS / ತುರ್ತು</span>
+                </div>
+                <!-- All Roles -->
+                <div class="nav-item" data-screen="schemes">
+                    <i class="fa-solid fa-building-columns"></i>
+                    <span>Govt Schemes / ಯೋಜನೆಗಳು</span>
+                </div>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="asha-profile-card" style="margin-bottom: 10px;">
+                    <div class="asha-avatar" id="sidebar-user-avatar">AS</div>
+                    <div class="asha-info">
+                        <div class="asha-name" id="sidebar-user-name">Arpita Shastry</div>
+                        <div class="asha-role" id="sidebar-user-role">ASHA Worker</div>
+                    </div>
+                </div>
+                <button class="btn btn-secondary btn-full" id="btn-logout" style="padding: 8px; font-size:12px;">
+                    <i class="fa-solid fa-right-from-bracket"></i> Logout / ಲಾಗ್ ಔಟ್
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Wrapper -->
+        <div class="main-wrapper">
+            <!-- App Header -->
+            <header class="app-header">
+                <div class="header-title-sec">
+                    <h1 id="page-header-title">Dashboard</h1>
+                    <p id="page-header-subtitle">Maternal health tracking dashboard for Bangalore Rural districts</p>
+                </div>
+                
+                <div class="header-controls">
+                    <!-- Online / Offline Toggle Simulator -->
+                    <div class="status-badge-container online" id="connection-toggle" title="Click to toggle Online/Offline mode">
+                        <div class="status-dot pulse"></div>
+                        <span id="connection-text">Online / ಆನ್‌ಲೈನ್</span>
+                    </div>
+
+                    <!-- Language Selector -->
+                    <select class="lang-select" id="language-selector">
+                        <option value="en">English</option>
+                        <option value="kn">ಕನ್ನಡ (Kannada)</option>
+                        <option value="hi">हिन्दी (Hindi)</option>
+                    </select>
+                    
+                    <!-- Dark/Light Theme Button -->
+                    <button class="theme-toggle-btn" id="theme-toggle" title="Toggle Theme">
+                        <i class="fa-solid fa-moon"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Screen Area -->
+            <main class="content-area">
+
+                <!-- 1. DASHBOARD SCREEN (ASHA / DOCTOR / ADMIN VIEW) -->
+                <section class="screen active" id="screen-dashboard">
+                    <!-- Stats Grid -->
+                    <div class="stats-grid">
+                        <div class="stat-card" style="color: var(--primary);">
+                            <div class="stat-icon registered">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-total">14</span>
+                                <span class="stat-label">Total Mothers / ಒಟ್ಟು ತಾಯಂದಿರು</span>
+                            </div>
+                        </div>
+                        <div class="stat-card" style="color: var(--risk-high);">
+                            <div class="stat-icon high-risk">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-high-risk">4</span>
+                                <span class="stat-label">High Risk / ತೀವ್ರ ಅಪಾಯ</span>
+                            </div>
+                        </div>
+                        <div class="stat-card" style="color: #f59e0b;">
+                            <div class="stat-icon due">
+                                <i class="fa-solid fa-calendar-check"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-due">3</span>
+                                <span class="stat-label">Due This Week / ತಪಾಸಣೆ ಬಾಕಿ</span>
+                            </div>
+                        </div>
+                        <div class="stat-card" style="color: var(--risk-high);">
+                            <div class="stat-icon missed">
+                                <i class="fa-solid fa-calendar-times"></i>
+                            </div>
+                            <div class="stat-info">
+                                <span class="stat-value" id="stat-missed">1</span>
+                                <span class="stat-label">Missed ANC / ತಪ್ಪಿದ ತಪಾಸಣೆ</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts & Alert List Panel Grid -->
+                    <div class="dashboard-grid">
+                        <!-- Chart Panel -->
+                        <div class="glass-panel">
+                            <div class="panel-header">
+                                <h3 class="panel-title">
+                                    <i class="fa-solid fa-chart-pie"></i>
+                                    Pregnancy Risk Distribution & Statistics
+                                </h3>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="riskChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Alerts and SDG Card Panel -->
+                        <div class="glass-panel">
+                            <div class="sdg-card">
+                                <div class="sdg-badge">3</div>
+                                <div class="sdg-text">
+                                    <h4>SDG Target 3.1: Maternal Health</h4>
+                                    <p>Reduce global maternal mortality ratio to less than 70 per 100,000 live births by 2030.</p>
+                                </div>
+                            </div>
+
+                            <div class="panel-header">
+                                <h3 class="panel-title" style="margin-bottom: 0;">
+                                    <i class="fa-solid fa-bell text-secondary"></i>
+                                    Action Alerts & Logs
+                                </h3>
+                            </div>
+                            <div class="alerts-list" id="alerts-container">
+                                <!-- Alerts dynamically rendered -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Village Wise Distribution Section -->
+                    <div class="glass-panel">
+                        <div class="panel-header">
+                            <h3 class="panel-title">
+                                <i class="fa-solid fa-chart-bar"></i>
+                                Village-wise Registrations & Health Coverage
+                            </h3>
+                        </div>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="villageChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. REGISTRATION SCREEN -->
+                <section class="screen" id="screen-register">
+                    <div class="glass-panel form-card">
+                        <div class="panel-header">
+                            <h3 class="panel-title">
+                                <i class="fa-solid fa-user-plus"></i>
+                                Maternal Health Registration Form / ಗರ್ಭಿಣಿ ತಾಯಂದಿರ ನೋಂದಣಿ ಫಾರ್ಮ್
+                            </h3>
+                            <span class="text-muted" style="font-size: 12px;">* Required fields</span>
+                        </div>
+
+                        <form id="registration-form" onsubmit="event.preventDefault();">
+                            <div class="form-grid">
+                                <!-- Form Subtitle 1: Mother Info -->
+                                <h3 class="form-subtitle">1. Mother Information / ತಾಯಿಯ ಮಾಹಿತಿ</h3>
+
+                                <div class="form-group">
+                                    <label for="reg-name">Mother Full Name / ತಾಯಿಯ ಹೆಸರು <span>*</span></label>
+                                    <input type="text" id="reg-name" class="form-input" placeholder="e.g. Laxmi Gowda" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-age">Age / ವಯಸ್ಸು <span>*</span></label>
+                                    <input type="number" id="reg-age" class="form-input" min="12" max="60" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-mobile">Mobile Number / ಮೊಬೈಲ್ ಸಂಖ್ಯೆ <span>*</span></label>
+                                    <input type="tel" id="reg-mobile" class="form-input" placeholder="10-digit mobile number" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-blood">Blood Group / ರಕ್ತದ ಗುಂಪು <span>*</span></label>
+                                    <select id="reg-blood" class="form-input" required>
+                                        <option value="">Select Blood Group</option>
+                                        <option value="A+">A+</option>
+                                        <option value="A-">A-</option>
+                                        <option value="B+">B+</option>
+                                        <option value="B-">B-</option>
+                                        <option value="AB+">AB+</option>
+                                        <option value="AB-">AB-</option>
+                                        <option value="O+">O+</option>
+                                        <option value="O-">O-</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-village">Village / ಗ್ರಾಮ <span>*</span></label>
+                                    <select id="reg-village" class="form-input" required>
+                                        <option value="">Select Village</option>
+                                        <option value="Kengeri">Kengeri / ಕೆಂಗೇರಿ</option>
+                                        <option value="Yelahanka">Yelahanka / ಯಲಹಂಕ</option>
+                                        <option value="Devanahalli">Devanahalli / ದೇವನಹಳ್ಳಿ</option>
+                                        <option value="Hoskote">Hoskote / ಹೊಸಕೋಟೆ</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-address">Full Address / ಪೂರ್ಣ ವಿಳಾಸ <span>*</span></label>
+                                    <input type="text" id="reg-address" class="form-input" placeholder="House No, Street, Landmark" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-height">Height (cm) / ಎತ್ತರ <span>*</span></label>
+                                    <input type="number" id="reg-height" class="form-input" min="100" max="250" placeholder="in cm" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-weight">Pre-pregnancy Weight (kg) / ತೂಕ <span>*</span></label>
+                                    <input type="number" id="reg-weight" class="form-input" min="30" max="150" placeholder="in kg" required>
+                                </div>
+
+                                <!-- Form Subtitle 2: Pregnancy Details -->
+                                <h3 class="form-subtitle">2. Pregnancy Details / ಗರ್ಭಾವಸ್ಥೆಯ ವಿವರಗಳು</h3>
+
+                                <div class="form-group">
+                                    <label for="reg-lmp">Last Menstrual Period (LMP) / ಕೊನೆಯ ಮುಟ್ಟಿನ ದಿನಾಂಕ <span>*</span></label>
+                                    <input type="date" id="reg-lmp" class="form-input" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-edd">Expected Delivery Date (EDD) / ヘರಿಗೆಯ ದಿನಾಂಕ (Auto)</label>
+                                    <input type="date" id="reg-edd" class="form-input" style="background-color: rgba(0,0,0,0.05);" readonly>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-doctor">Doctor Name / ವೈದ್ಯರ ಹೆಸರು <span>*</span></label>
+                                    <input type="text" id="reg-doctor" class="form-input" placeholder="Dr. S. R. Patil" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-hospital">Hospital Name / ಆಸ್ಪತ್ರೆಯ ಹೆಸರು <span>*</span></label>
+                                    <input type="text" id="reg-hospital" class="form-input" placeholder="Primary Health Center (PHC)" required>
+                                </div>
+
+                                <!-- Form Subtitle 3: Current Health Parameters -->
+                                <h3 class="form-subtitle">3. Current Health Parameters / ಪ್ರಸ್ತುತ ಆರೋಗ್ಯ ಸ್ಥಿತಿ</h3>
+
+                                <div class="form-group">
+                                    <label for="reg-bp-systolic">Blood Pressure (Systolic) (mmHg) <span>*</span></label>
+                                    <input type="number" id="reg-bp-systolic" class="form-input" placeholder="e.g. 120" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-bp-diastolic">Blood Pressure (Diastolic) (mmHg) <span>*</span></label>
+                                    <input type="number" id="reg-bp-diastolic" class="form-input" placeholder="e.g. 80" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-hb">Hemoglobin Level (g/dL) / ಹಿಮೋಗ್ಲೋಬಿನ್ <span>*</span></label>
+                                    <input type="number" id="reg-hb" class="form-input" step="0.1" placeholder="e.g. 11.5" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="reg-sugar">Blood Sugar Random (mg/dL) / ರಕ್ತದ ಸಕ್ಕರೆ <span>*</span></label>
+                                    <input type="number" id="reg-sugar" class="form-input" placeholder="e.g. 98" required>
+                                </div>
+
+                                <!-- Form Subtitle 4: Medications -->
+                                <h3 class="form-subtitle">4. Active Medications / ಔಷಧಗಳು</h3>
+
+                                <div class="form-group full-width" style="flex-direction: row; gap: 20px; flex-wrap: wrap; margin-top: 10px;">
+                                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                                        <input type="checkbox" id="reg-med-iron" style="width: 18px; height: 18px;"> Iron Tablets / ಐರನ್ ಮಾತ್ರೆ
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                                        <input type="checkbox" id="reg-med-calcium" style="width: 18px; height: 18px;"> Calcium Tablets / ಕ್ಯಾಲ್ಸಿಯಂ ಮಾತ್ರೆ
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer;">
+                                        <input type="checkbox" id="reg-med-folic" style="width: 18px; height: 18px;" checked> Folic Acid / ಫೋಲಿಕ್ ಆಸಿಡ್
+                                    </label>
+                                </div>
+
+                                <!-- Real-time AI Risk Evaluator Banner -->
+                                <div class="auto-risk-panel" id="form-risk-panel" style="background-color: var(--risk-low-light); border-color: rgba(16, 185, 129, 0.2)">
+                                    <div class="auto-risk-label">
+                                        <h4 id="form-risk-title">AI Pregnancy Risk Category (Evaluation in progress)</h4>
+                                        <p id="form-risk-desc">Enter parameters to compute SDG-3 risk levels.</p>
+                                    </div>
+                                    <div class="risk-badge low" id="form-risk-badge">
+                                        <i class="fa-solid fa-circle-check"></i>
+                                        <span>Low Risk / ಕಡಿಮೆ ಅಪಾಯ</span>
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="reset" class="btn btn-secondary">
+                                        <i class="fa-solid fa-rotate-left"></i> Reset
+                                    </button>
+                                    <button type="submit" class="btn btn-primary" id="btn-submit-registration">
+                                        <i class="fa-solid fa-floppy-disk"></i> Register Mother / ನೋಂದಾಯಿಸಿ
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- 3. MOTHER RECORDS / ASHA WORKER DASHBOARD SCREEN -->
+                <section class="screen" id="screen-records">
+                    <!-- Filter and Search Row -->
+                    <div class="view-toggle-sec">
+                        <div class="search-box-container">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" class="search-input" id="record-search-input" placeholder="Search by name, ID, or phone...">
+                        </div>
+                        
+                        <div class="village-filter-container">
+                            <span class="text-muted" style="font-size: 13px; font-weight: 600;">Filter:</span>
+                            <select class="lang-select" id="record-village-filter">
+                                <option value="">All Villages</option>
+                                <option value="Kengeri">Kengeri</option>
+                                <option value="Yelahanka">Yelahanka</option>
+                                <option value="Devanahalli">Devanahalli</option>
+                                <option value="Hoskote">Hoskote</option>
+                            </select>
+                            
+                            <select class="lang-select" id="record-risk-filter">
+                                <option value="">All Risks</option>
+                                <option value="Low">Low Risk</option>
+                                <option value="Medium">Medium Risk</option>
+                                <option value="High">High Risk</option>
+                            </select>
+                            
+                            <!-- Sync Button for Offline Entry -->
+                            <button class="btn btn-primary" id="btn-sync-records" style="padding: 8px 14px; font-size: 12px; display: none;">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Sync Offline Queue
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mother Table Card -->
+                    <div class="table-card">
+                        <div class="table-responsive">
+                            <table class="mothers-table" id="mothers-table-el">
+                                <thead>
+                                    <tr>
+                                        <th>Mother ID / ಐಡಿ</th>
+                                        <th>Mother Details / ಹೆಸರು ಮತ್ತು ವಯಸ್ಸು</th>
+                                        <th>Contact / ಮೊಬೈಲ್</th>
+                                        <th>Village / ಹಳ್ಳಿ</th>
+                                        <th>EDD / ಹೆರಿಗೆ ದಿನಾಂಕ</th>
+                                        <th>Risk Category / ಅಪಾಯದ ಹಂತ</th>
+                                        <th>Actions / ವಿವರಗಳು</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="mothers-table-body">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. DIGITAL HEALTH CARD SCREEN -->
+                <section class="screen" id="screen-health-card">
+                    <div style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 10px;" id="card-mother-select-container">
+                            <span class="text-muted" style="font-weight: 600; font-size: 13px;">Select Registered Mother:</span>
+                            <select class="lang-select" id="health-card-select-mother" style="min-width: 200px;">
+                                <!-- Dynamic options -->
+                            </select>
+                        </div>
+                        <button class="btn btn-secondary" onclick="window.print()" style="padding: 8px 14px; font-size: 13px;">
+                            <i class="fa-solid fa-print"></i> Download Health Report PDF
+                        </button>
+                    </div>
+
+                    <!-- Health Card layout grid -->
+                    <div class="card-viewer-layout">
+                        <!-- Digital Maternal Health Card Graphic -->
+                        <div style="display: flex; flex-direction: column; gap: 20px;">
+                            <div class="mch-card-outer" id="mch-card-graphic">
+                                <div class="mch-card-header">
+                                    <div class="mch-card-logo-sec">
+                                        <div class="mch-card-logo">
+                                            <i class="fa-solid fa-heart-pulse"></i>
+                                        </div>
+                                        <div class="mch-card-title-sec">
+                                            <h3>Maternal & Child Health Card</h3>
+                                            <p>Government of Karnataka - SDG 3 Project</p>
+                                        </div>
+                                    </div>
+                                    <div class="risk-badge low" id="card-risk-badge">Low Risk</div>
+                                </div>
+                                
+                                <div class="mch-card-body">
+                                    <div class="mch-meta-row">
+                                        <div class="mch-meta-item">
+                                            <span class="mch-meta-label">Mother ID / ಐಡಿ</span>
+                                            <span class="mch-meta-value" id="card-mother-id">MCH-KA-2026-001</span>
+                                        </div>
+                                        <div class="mch-meta-item">
+                                            <span class="mch-meta-label">Full Name / ಹೆಸರು</span>
+                                            <span class="mch-meta-value" id="card-name">Laxmi Gowda</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="mch-meta-row">
+                                        <div class="mch-meta-item">
+                                            <span class="mch-meta-label">LMP Date / ಕೊನೆಯ ಮುಟ್ಟು</span>
+                                            <span class="mch-meta-value" id="card-lmp">12 Oct 2025</span>
+                                        </div>
+                                        <div class="mch-meta-item">
+                                            <span class="mch-meta-label">Expected Delivery / ಹೆರಿಗೆಯ ದಿನಾಂಕ</span>
+                                            <span class="mch-meta-value" id="card-edd" style="color:#2dd4bf; font-weight:700;">19 Jul 2026</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="mch-meta-row">
+                                        <div class="mch-meta-item">
+                                            <span class="mch-meta-label">Age & Blood / ವಯಸ್ಸು ಮತ್ತು ರಕ್ತ</span>
+                                            <span class="mch-meta-value" id="card-age-blood">26 Yrs | O+</span>
+                                        </div>
+                                        <div class="mch-meta-item">
+                                            <span class="mch-meta-label">Village / ಗ್ರಾಮ</span>
+                                            <span class="mch-meta-value" id="card-village">Kengeri</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mch-card-footer">
+                                    <div class="mch-meta-item">
+                                        <span class="mch-meta-label">ASHA Contact / ಆಶಾ ಕಾರ್ಯಕರ್ತೆ</span>
+                                        <span class="mch-meta-value" style="font-size: 12px;" id="card-asha-name">Arpita Shastry (9880123456)</span>
+                                    </div>
+                                    
+                                    <div class="mch-qr-container" id="card-qrcode">
+                                        <!-- QR code -->
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mch-card-controls">
+                                <button class="btn btn-secondary btn-full" id="btn-card-kannada-reminder">
+                                    <i class="fa-solid fa-volume-high"></i> Play Kannada voice card summary
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Detailed record viewer panels -->
+                        <div class="detail-panels-card">
+                            <div class="detail-tabs-header">
+                                <div class="detail-tab-btn active" data-tab="tab-params">Health Parameters</div>
+                                <div class="detail-tab-btn" data-tab="tab-vaccines">Immunization</div>
+                                <div class="detail-tab-btn" data-tab="tab-meds">Medications</div>
+                                <div class="detail-tab-btn" data-tab="tab-anc">ANC Visits</div>
+                            </div>
+
+                            <!-- Tab 1: Health parameters -->
+                            <div class="detail-tab-content active" id="tab-params">
+                                <div class="health-params-grid">
+                                    <div class="param-card">
+                                        <div class="param-header">
+                                            <span>Blood Pressure</span>
+                                            <i class="fa-solid fa-heart-pulse" style="color:var(--secondary);"></i>
+                                        </div>
+                                        <div class="param-value" id="detail-param-bp">120/80 mmHg</div>
+                                        <div class="param-status normal" id="detail-param-bp-status">Normal</div>
+                                    </div>
+                                    <div class="param-card">
+                                        <div class="param-header">
+                                            <span>Hemoglobin</span>
+                                            <i class="fa-solid fa-droplet" style="color:var(--risk-high);"></i>
+                                        </div>
+                                        <div class="param-value" id="detail-param-hb">11.5 g/dL</div>
+                                        <div class="param-status normal" id="detail-param-hb-status">Normal</div>
+                                    </div>
+                                    <div class="param-card">
+                                        <div class="param-header">
+                                            <span>Blood Sugar</span>
+                                            <i class="fa-solid fa-cubes-stacked" style="color:#f59e0b;"></i>
+                                        </div>
+                                        <div class="param-value" id="detail-param-sugar">98 mg/dL</div>
+                                        <div class="param-status normal" id="detail-param-sugar-status">Normal</div>
+                                    </div>
+                                    <div class="param-card">
+                                        <div class="param-header">
+                                            <span>Weight & Height</span>
+                                            <i class="fa-solid fa-weight-scale" style="color:var(--primary);"></i>
+                                        </div>
+                                        <div class="param-value" id="detail-param-weight-height">62 kg / 158cm</div>
+                                        <div class="param-status normal">BMI: 24.8 (Healthy)</div>
+                                    </div>
+                                </div>
+
+                                <div style="margin-top: 24px;">
+                                    <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">Medical Recommendations</h4>
+                                    <div style="background-color: var(--bg-app); padding: 15px; border-radius: var(--radius-md); border-left: 4px solid var(--primary);" id="detail-risk-recommendations">
+                                        No health alarms raised. Maintain balanced nutrition.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 2: Immunization tracker -->
+                            <div class="detail-tab-content" id="tab-vaccines">
+                                <div class="vaccine-list" id="detail-vaccines-list">
+                                    <!-- Dynamic -->
+                                </div>
+                            </div>
+
+                            <!-- Tab 3: Medications -->
+                            <div class="detail-tab-content" id="tab-meds">
+                                <div class="vaccine-list" id="detail-meds-list">
+                                    <!-- checklists -->
+                                </div>
+                            </div>
+
+                            <!-- Tab 4: ANC Visits -->
+                            <div class="detail-tab-content" id="tab-anc">
+                                <div class="table-responsive">
+                                    <table class="mothers-table" style="font-size: 13px;">
+                                        <thead>
+                                            <tr>
+                                                <th>ANC Visit</th>
+                                                <th>Interval</th>
+                                                <th>Due Date</th>
+                                                <th>Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="detail-anc-table-body">
+                                            <!-- Dynamically filled -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. NUTRITION & REMINDERS SCREEN -->
+                <section class="screen" id="screen-nutrition">
+                    <div class="nutrition-layout">
+                        <div class="nutrition-panel">
+                            <!-- Local Nutrition Recommendations -->
+                            <div class="glass-panel">
+                                <div class="panel-header">
+                                    <h3 class="panel-title">
+                                        <i class="fa-solid fa-egg"></i>
+                                        Local Karnataka Nutrition & Diet Plan
+                                    </h3>
+                                </div>
+                                
+                                <div class="diet-grid">
+                                    <div class="diet-card">
+                                        <span class="diet-day">Breakfast / ಬೆಳಗಿನ ಉಪಹಾರ</span>
+                                        <div class="diet-item">
+                                            <strong>Ragi Idli / Rava Dosa</strong>
+                                            <span>Rich in Iron & Calcium. Serve with coconut chutney.</span>
+                                        </div>
+                                    </div>
+                                    <div class="diet-card">
+                                        <span class="diet-day">Lunch / ಮಧ್ಯಾಹ್ನದ ಊಟ</span>
+                                        <div class="diet-item">
+                                            <strong>Ragi Mudde & Soppu Saaru</strong>
+                                            <span>Ragi provides calcium; Spinach provides Iron and Folic Acid.</span>
+                                        </div>
+                                    </div>
+                                    <div class="diet-card">
+                                        <span class="diet-day">Snacks / ಸಂಜೆ ತಿಂಡಿ</span>
+                                        <div class="diet-item">
+                                            <strong>Sprouted Horsegram / Kosambari</strong>
+                                            <span>High in protein and fiber. Drink fresh buttermilk.</span>
+                                        </div>
+                                    </div>
+                                    <div class="diet-card">
+                                        <span class="diet-day">Dinner / ರಾತ್ರಿಯ ಊಟ</span>
+                                        <div class="diet-item">
+                                            <strong>Brown Rice / Broken Wheat Upma</strong>
+                                            <span>Light digestible fiber. Serve with fresh vegetable Palya.</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Government Nutrition Schemes -->
+                            <div class="glass-panel">
+                                <div class="panel-header">
+                                    <h3 class="panel-title">
+                                        <i class="fa-solid fa-landmark"></i>
+                                        Karnataka Government Nutrition Schemes
+                                    </h3>
+                                </div>
+                                <div style="display: flex; flex-direction: column; gap: 16px;">
+                                    <div style="padding: 14px; border-radius: var(--radius-md); background-color: rgba(13,148,136,0.05); border-left: 4px solid var(--primary);">
+                                        <h4 style="font-weight: 700; font-size: 14px;">Mathru Purna Yojana / ಮಾತೃಪೂರ್ಣ ಯೋಜನೆ</h4>
+                                        <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">
+                                            Provides one hot cooked meal daily including egg and milk to pregnant women in rural Bangalore local Anganwadis.
+                                        </p>
+                                    </div>
+                                    <div style="padding: 14px; border-radius: var(--radius-md); background-color: rgba(219,39,119,0.05); border-left: 4px solid var(--secondary);">
+                                        <h4 style="font-weight: 700; font-size: 14px;">Ksheera Bhagya Scheme / ಕ್ಷೀರಭಾಗ್ಯ ಯೋಜನೆ</h4>
+                                        <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.4;">
+                                            Provides nutritious milk powder supplementations at rural Anganwadis.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Side widgets -->
+                        <div style="display: flex; flex-direction: column; gap: 20px;">
+                            <!-- Voice reminders panel -->
+                            <div class="glass-panel voice-ass-panel">
+                                <h3 class="voice-title">
+                                    <i class="fa-solid fa-microphone-lines"></i>
+                                    Voice Reminders (Kannada IVR)
+                                </h3>
+                                <p style="font-size: 11px; color: var(--text-muted); line-height: 1.4;">
+                                    Test automatic Kannada voice calls sent to mothers for due appointments.
+                                </p>
+                                
+                                <div class="voice-visualizer" id="visualizer">
+                                    <div class="voice-bar"></div>
+                                    <div class="voice-bar"></div>
+                                    <div class="voice-bar"></div>
+                                    <div class="voice-bar"></div>
+                                    <div class="voice-bar"></div>
+                                </div>
+                                
+                                <div class="voice-btn-container">
+                                    <button class="btn btn-secondary btn-full" id="btn-voice-anc-kn" style="font-size: 12px;">
+                                        <i class="fa-solid fa-play"></i> ANC Checkup Due (Kannada)
+                                    </button>
+                                    <button class="btn btn-secondary btn-full" id="btn-voice-vaccine-kn" style="font-size: 12px;">
+                                        <i class="fa-solid fa-play"></i> Vaccination Alert (Kannada)
+                                    </button>
+                                    <button class="btn btn-secondary btn-full" id="btn-voice-nutrition-kn" style="font-size: 12px;">
+                                        <i class="fa-solid fa-play"></i> Nutrition Supplement (Kannada)
+                                    </button>
+                                    <button class="btn btn-secondary btn-full" id="btn-voice-highrisk-kn" style="font-size: 12px; border-color: rgba(239, 68, 68, 0.3); color: var(--risk-high);">
+                                        <i class="fa-solid fa-circle-exclamation"></i> High Risk Precaution (Kannada)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Water Tracker -->
+                            <div class="glass-panel water-tracker-container">
+                                <h3 class="water-title">
+                                    <i class="fa-solid fa-glass-water"></i>
+                                    Daily Water Intake Tracker
+                                </h3>
+                                
+                                <div class="water-visual">
+                                    <div class="water-fill" id="water-fill-el"></div>
+                                </div>
+                                
+                                <div class="water-count-text">
+                                    <span id="water-glasses-count">3</span> / 10 Glasses (250ml)
+                                </div>
+                                
+                                <div class="water-controls">
+                                    <button class="water-btn" id="btn-water-minus">-</button>
+                                    <button class="water-btn" id="btn-water-plus">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 6. EMERGENCY SOS SCREEN -->
+                <section class="screen" id="screen-emergency">
+                    <div class="glass-panel sos-outer-card">
+                        <h2 style="font-size: 22px; font-weight: 800; color: var(--risk-high);">EMERGENCY SOS ALERT PANEL</h2>
+                        <p style="font-size: 13px; color: var(--text-muted); margin-top: 5px;">
+                            Trigger response protocols: 108 Ambulance Dispatch, SMS alerts, and GPS live tracking.
+                        </p>
+                        
+                        <div class="sos-button-wrapper" id="sos-wrapper">
+                            <div class="sos-pulse-ring"></div>
+                            <button class="sos-main-button" id="sos-btn">
+                                <i class="fa-solid fa-phone-flip"></i>
+                                <span>SOS 108</span>
+                            </button>
+                        </div>
+                        
+                        <div class="sos-help-msg" id="sos-status-text">Click the button above to simulate 108 Emergency ambulance dispatch</div>
+
+                        <div class="emergency-info-grid">
+                            <div class="emergency-card">
+                                <div class="emergency-card-title">GPS Coordinates (Simulated)</div>
+                                <div class="emergency-card-val" id="sos-gps-coords">12.9141° N, 77.4897° E</div>
+                            </div>
+                            <div class="emergency-card">
+                                <div class="emergency-card-title">Assigned PHC Ambulance</div>
+                                <div class="emergency-card-val">Kengeri PHC - 108 vehicle #KA-05-G-1108</div>
+                            </div>
+                            <div class="emergency-card">
+                                <div class="emergency-card-title">Registered Caregiver</div>
+                                <div class="emergency-card-val" id="sos-caregiver">Rama Gowda (9880998877)</div>
+                            </div>
+                            <div class="emergency-card">
+                                <div class="emergency-card-title">Nearest Tertiary Hospital</div>
+                                <div class="emergency-card-val">Rajarajeswari Medical Hospital (RRMCH)</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 7. GOVERNMENT SCHEMES SCREEN -->
+                <section class="screen" id="screen-schemes">
+                    <div class="glass-panel" style="margin-bottom: 24px;">
+                        <div class="panel-header">
+                            <h3 class="panel-title">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                                Scheme Eligibility Checker
+                            </h3>
+                        </div>
+                        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px;">
+                            Quickly evaluate which maternal healthcare subsidies and cash transfers you qualify for.
+                        </p>
+                        
+                        <div style="background-color: var(--bg-app); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                            <h4 style="font-size: 15px; font-weight: 700; margin-bottom: 12px;">Eligibility Evaluator</h4>
+                            <div class="form-grid" style="margin-bottom: 16px;">
+                                <div class="form-group">
+                                    <label>First Child Pregnancy? / ಮೊದಲ ಹೆರಿಗೆ?</label>
+                                    <select class="form-input" id="scheme-first-child">
+                                        <option value="yes">Yes / ಹೌದು</option>
+                                        <option value="no">No / ಇಲ್ಲ</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Family Income Category / ಆದಾಯ ವರ್ಗ</label>
+                                    <select class="form-input" id="scheme-income">
+                                        <option value="bpl">BPL Card Holder / BPL</option>
+                                        <option value="apl">APL Card Holder / APL</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary" id="btn-check-eligibility">Check Eligible Schemes</button>
+                        </div>
+
+                        <!-- Results container -->
+                        <div id="eligibility-results" style="margin-top: 20px; display: none;">
+                            <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 12px;">Eligible Schemes Results:</h4>
+                            <div style="display: flex; flex-direction: column; gap: 12px;" id="schemes-list-container">
+                                <!-- dynamically filled -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Scheme details -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                        <!-- Scheme 1 -->
+                        <div class="glass-panel">
+                            <h4 style="font-weight: 700; color: var(--primary); font-size: 15px; display: flex; align-items: center; gap: 8px;">
+                                <span style="background-color:var(--primary-light); color:var(--primary); width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px;">1</span>
+                                Pradhan Mantri Matru Vandana Yojana (PMMVY)
+                            </h4>
+                            <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 10px 0;">
+                                Direct benefit transfer incentive of **₹5,000** in bank accounts for first pregnancy.
+                            </p>
+                        </div>
+
+                        <!-- Scheme 2 -->
+                        <div class="glass-panel">
+                            <h4 style="font-weight: 700; color: var(--secondary); font-size: 15px; display: flex; align-items: center; gap: 8px;">
+                                <span style="background-color:var(--secondary-light); color:var(--secondary); width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px;">2</span>
+                                Janani Suraksha Yojana (JSY)
+                            </h4>
+                            <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: 10px 0;">
+                                Safe motherhood institutional delivery incentive of **₹1,400** for BPL families.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- Script file -->
+    <script src="app.js"></script>
+</body>
+</html>
